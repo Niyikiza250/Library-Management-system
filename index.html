@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Management System</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Public Home Page (Shown First) -->
+    <div id="public-home" class="public-home-page">
+        <!-- Top Navigation Bar -->
+        <nav class="public-navbar">
+            <div class="navbar-brand">
+                <h1>📚 Library Management System</h1>
+            </div>
+            <div class="navbar-actions">
+                <button class="btn btn-primary" id="public-login-btn" type="button" onclick="openLoginModal()">
+                    <span>🔐</span> Login
+                </button>
+            </div>
+        </nav>
+
+        <!-- Hero Section -->
+        <section class="hero-section">
+            <div class="hero-content">
+                <h2>Welcome to Our Digital Library</h2>
+                <p>Discover thousands of books across various genres. Browse our collection and find your next great read!</p>
+            </div>
+        </section>
+
+        <!-- Books Section -->
+        <main class="public-main-content">
+            <div class="public-section-header">
+                <h2>📖 Browse Our Collection</h2>
+                <p>Explore our extensive library of books</p>
+            </div>
+
+            <div class="filters">
+                <input type="text" id="public-book-search" placeholder="Search by title, author, ISBN..." class="filter-input">
+                <select id="public-category-filter" class="filter-select">
+                    <option value="all">All Categories</option>
+                    <option value="Fiction">Fiction</option>
+                    <option value="Non-Fiction">Non-Fiction</option>
+                    <option value="Science">Science</option>
+                    <option value="History">History</option>
+                    <option value="Biography">Biography</option>
+                    <option value="Technology">Technology</option>
+                    <option value="Literature">Literature</option>
+                    <option value="Other">Other</option>
+                </select>
+                <select id="public-status-filter" class="filter-select">
+                    <option value="all">All Books</option>
+                    <option value="available">Available Only</option>
+                </select>
+            </div>
+
+            <div class="books-grid" id="public-books-grid">
+                <p class="empty-state">Loading books...</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- Login Modal -->
+    <div id="login-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>🔐 Sign In</h2>
+                <span class="close-modal">&times;</span>
+            </div>
+            <form id="login-form" class="modal-form">
+                <div class="form-group">
+                    <label for="login-role">I am a *</label>
+                    <select id="login-role" required>
+                        <option value="">Choose your role</option>
+                        <option value="librarian">Librarian</option>
+                        <option value="member">Member</option>
+                    </select>
+                </div>
+                <div class="form-group" id="login-email-group" style="display: none;">
+                    <label for="login-email">Email *</label>
+                    <input type="email" id="login-email" placeholder="Enter your email">
+                </div>
+                <div class="form-group" id="login-password-group" style="display: none;">
+                    <label for="login-password">Password *</label>
+                    <input type="password" id="login-password" placeholder="Enter your password">
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary btn-block">Send OTP</button>
+                </div>
+                <p class="register-prompt">Not a member? <button type="button" class="btn-link" id="open-register-btn">Register here</button> to borrow books.</p>
+            </form>
+            <div class="login-info" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border-color); font-size: 0.75rem; color: var(--text-secondary);">
+                <p><strong>Demo Credentials:</strong></p>
+                <p>Librarian - Email: <code>admin@library.com</code> Password: <code>admin123</code></p>
+                <p>Members must register first to get credentials.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- OTP Verification Modal -->
+    <div id="otp-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📧 Verify OTP</h2>
+            </div>
+            <div class="modal-form">
+                <p style="color: var(--text-secondary); font-size: 0.875rem; margin-bottom: 1.5rem;">
+                    An OTP has been sent to <strong id="otp-email-display"></strong>. Enter it below to sign in.
+                </p>
+                <div class="form-group">
+                    <label for="otp-input">Enter OTP *</label>
+                    <input type="text" id="otp-input" placeholder="Enter 6-digit OTP" maxlength="6" autocomplete="off" style="letter-spacing: 0.5rem; font-size: 1.5rem; text-align: center;">
+                </div>
+                <div id="otp-timer" style="text-align:center; font-size:0.875rem; color: var(--text-secondary); margin-bottom: 1rem;"></div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary" id="otp-resend-btn">Resend OTP</button>
+                    <button type="button" class="btn btn-primary" id="otp-verify-btn">Verify & Sign In</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Register as Member Modal -->
+    <div id="register-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📝 Register as Member</h2>
+                <span class="close-modal">&times;</span>
+            </div>
+            <p class="modal-subtitle">Register to borrow books from the library.</p>
+            <form id="register-form" class="modal-form">
+                <div class="form-group">
+                    <label for="register-profile-picture">Profile Picture</label>
+                    <div class="profile-picture-upload">
+                        <div class="profile-picture-preview" id="register-profile-preview">
+                            <div class="profile-picture-placeholder"><span>👤</span></div>
+                        </div>
+                        <input type="file" id="register-profile-picture" accept="image/*" style="display: none;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('register-profile-picture').click()">Upload Photo</button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="register-name">Full Name *</label>
+                    <input type="text" id="register-name" required>
+                </div>
+                <div class="form-group">
+                    <label for="register-email">Email *</label>
+                    <input type="email" id="register-email" required>
+                </div>
+                <div class="form-group">
+                    <label for="register-password">Password *</label>
+                    <input type="password" id="register-password" required minlength="6" placeholder="Minimum 6 characters">
+                </div>
+                <div class="form-group">
+                    <label for="register-confirm-password">Confirm Password *</label>
+                    <input type="password" id="register-confirm-password" required minlength="6" placeholder="Re-enter password">
+                </div>
+                <div class="form-group">
+                    <label for="register-phone">Phone *</label>
+                    <input type="tel" id="register-phone" required>
+                </div>
+                <div class="form-group">
+                    <label for="register-address">Address</label>
+                    <textarea id="register-address" rows="2"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary close-modal" id="back-to-login-btn">Login</button>
+                    <button type="submit" class="btn btn-primary">Register</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Application (After Login) -->
+    <div id="app-container" class="container" style="display: none;">
+        <!-- Mobile Menu Toggle -->
+        <button class="mobile-menu-toggle" id="mobile-menu-toggle" aria-label="Toggle menu">
+            <span style="font-size: 1.5rem;">☰</span>
+        </button>
+        
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar" id="sidebar">
+            <div class="logo">
+                <h1>📚 Library</h1>
+                <p>Management System</p>
+            </div>
+            <nav class="nav-menu" id="nav-menu">
+                <a href="#" class="nav-item active" data-section="home">
+                    <span class="icon">🏠</span>
+                    <span>Home</span>
+                </a>
+                <a href="#" class="nav-item" data-section="dashboard" data-role="librarian">
+                    <span class="icon">📊</span>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#" class="nav-item" data-section="books">
+                    <span class="icon">📖</span>
+                    <span>Books</span>
+                </a>
+                <a href="#" class="nav-item" data-section="members" data-role="librarian">
+                    <span class="icon">👥</span>
+                    <span>Members</span>
+                </a>
+                <a href="#" class="nav-item" data-section="transactions" data-role="librarian">
+                    <span class="icon">🔄</span>
+                    <span>Transactions</span>
+                </a>
+                <a href="#" class="nav-item" data-section="my-books" data-role="member">
+                    <span class="icon">📚</span>
+                    <span>My Books</span>
+                </a>
+                <a href="#" class="nav-item" data-section="reports" data-role="librarian">
+                    <span class="icon">📈</span>
+                    <span>Reports</span>
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <button class="btn btn-secondary btn-sm btn-block" id="logout-btn">🚪 Logout</button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="header">
+                <div class="header-left">
+                    <h2 id="page-title">Dashboard</h2>
+                    <p id="page-subtitle">Welcome to Library Management System</p>
+                </div>
+                <div class="header-right">
+                    <div class="search-box">
+                        <input type="text" id="global-search" placeholder="Search books, members...">
+                        <span class="search-icon">🔍</span>
+                    </div>
+                    <div class="user-profile" id="user-profile">
+                        <div class="user-avatar-container" id="user-avatar-container">
+                            <div class="user-avatar" id="user-avatar">👤</div>
+                        </div>
+                        <div class="user-info">
+                            <span class="user-name" id="current-user-name">Guest</span>
+                            <span class="user-role" id="current-user-role">(Guest)</span>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Public Home Section -->
+            <section id="home" class="content-section active">
+                <div class="section-header">
+                    <h2>📚 Browse Our Library Collection</h2>
+                    <p class="section-subtitle">Discover books available in our library</p>
+                </div>
+
+                <div class="filters">
+                    <input type="text" id="home-book-search" placeholder="Search by title, author, ISBN..." class="filter-input">
+                    <select id="home-category-filter" class="filter-select">
+                        <option value="all">All Categories</option>
+                        <option value="Fiction">Fiction</option>
+                        <option value="Non-Fiction">Non-Fiction</option>
+                        <option value="Science">Science</option>
+                        <option value="History">History</option>
+                        <option value="Biography">Biography</option>
+                        <option value="Technology">Technology</option>
+                        <option value="Literature">Literature</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <select id="home-status-filter" class="filter-select">
+                        <option value="all">All Books</option>
+                        <option value="available">Available Only</option>
+                    </select>
+                </div>
+
+                <div class="books-grid" id="home-books-grid">
+                    <p class="empty-state">Loading books...</p>
+                </div>
+            </section>
+
+            <!-- Dashboard Section -->
+            <section id="dashboard" class="content-section active">
+                <!-- Admin Profile Banner -->
+                <div class="profile-banner" id="admin-profile-banner">
+                    <div class="profile-banner-avatar" id="admin-banner-avatar-wrap">
+                        <div class="profile-banner-img" id="admin-banner-img"></div>
+                        <button class="profile-banner-edit-btn" onclick="openAdminProfileModal()" title="Edit Profile">✏️</button>
+                    </div>
+                    <div class="profile-banner-info">
+                        <h2 id="admin-banner-name">Librarian</h2>
+                        <span class="profile-banner-role">📚 Librarian</span>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">📚</div>
+                        <div class="stat-info">
+                            <h3 id="total-books">0</h3>
+                            <p>Total Books</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">👥</div>
+                        <div class="stat-info">
+                            <h3 id="total-members">0</h3>
+                            <p>Total Members</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">📖</div>
+                        <div class="stat-info">
+                            <h3 id="borrowed-books">0</h3>
+                            <p>Borrowed Books</p>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="dashboard-content" data-role="librarian">
+                    <div class="dashboard-card recent-borrowings-card">
+                        <h3>📋 Recent Borrowings</h3>
+                        <p class="card-hint">Who borrowed what — stay updated</p>
+                        <div id="recent-borrowings" class="transactions-list">
+                            <p class="empty-state">No borrowings yet</p>
+                        </div>
+                    </div>
+                    <div class="dashboard-card" data-role="librarian">
+                        <h3>💬 Comment Management</h3>
+                        <p class="card-hint">Moderate member comments on books</p>
+                        <div id="comments-list" class="comments-list">
+                            <p class="empty-state">No comments yet</p>
+                        </div>
+                    </div>
+                    <div class="dashboard-card">
+                        <h3>Recent Transactions</h3>
+                        <div id="recent-transactions" class="transactions-list">
+                            <p class="empty-state">No recent transactions</p>
+                        </div>
+                    </div>
+                    <div class="dashboard-card">
+                        <h3>Popular Books</h3>
+                        <div id="popular-books" class="books-list">
+                            <p class="empty-state">No books available</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Books Section -->
+            <section id="books" class="content-section">
+                <div class="section-header">
+                    <h2>Book Management</h2>
+                    <div class="book-actions" data-role="librarian">
+                        <button class="btn btn-success" id="add-book-btn">
+                            <span>➕</span> Add Book
+                        </button>
+                        <button class="btn btn-primary" id="update-book-btn">
+                            <span>✏️</span> Update Book
+                        </button>
+                        <button class="btn btn-danger" id="delete-book-btn">
+                            <span>🗑️</span> Delete Book
+                        </button>
+                    </div>
+                </div>
+
+                <div class="filters">
+                    <input type="text" id="book-search" placeholder="Search by title, author, ISBN..." class="filter-input">
+                    <select id="book-filter" class="filter-select">
+                        <option value="all">All Books</option>
+                        <option value="available">Available</option>
+                        <option value="borrowed">Borrowed</option>
+                    </select>
+                </div>
+
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ISBN</th>
+                                <th>Title</th>
+                                <th>Author</th>
+                                <th>Category</th>
+                                <th>Copies</th>
+                                <th>Available</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="books-table-body">
+                            <tr>
+                                <td colspan="6" class="empty-state">No books found. Add your first book!</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Members Section -->
+            <section id="members" class="content-section">
+                <div class="section-header">
+                    <h2>Member Management</h2>
+                    <button class="btn btn-primary" id="add-member-btn">
+                        <span>➕</span> Add New Member
+                    </button>
+                </div>
+
+                <div class="filters">
+                    <input type="text" id="member-search" placeholder="Search by name, ID, email..." class="filter-input">
+                </div>
+
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Profile</th>
+                                <th>Member ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Phone</th>
+                                <th>Books Borrowed</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="members-table-body">
+                            <tr>
+                                <td colspan="6" class="empty-state">No members found. Add your first member!</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Transactions Section -->
+            <section id="transactions" class="content-section">
+                <div class="section-header">
+                    <h2>Transaction Management</h2>
+                    <div class="action-buttons">
+                        <button class="btn btn-success" id="borrow-btn">
+                            <span>📖</span> Borrow Book
+                        </button>
+                        <button class="btn btn-warning" id="return-btn">
+                            <span>↩️</span> Return Book
+                        </button>
+                    </div>
+                </div>
+
+                <div class="filters">
+                    <input type="text" id="transaction-search" placeholder="Search transactions..." class="filter-input">
+                    <select id="transaction-filter" class="filter-select">
+                        <option value="all">All Transactions</option>
+                        <option value="borrowed">Borrowed</option>
+                        <option value="returned">Returned</option>
+                        <option value="overdue">Overdue</option>
+                    </select>
+                </div>
+
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Transaction ID</th>
+                                <th>Book</th>
+                                <th>Member</th>
+                                <th>Type</th>
+                                <th>Date</th>
+                                <th>Due Date</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactions-table-body">
+                            <tr>
+                                <td colspan="8" class="empty-state">No transactions found</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- My Books Section (Member Dashboard) -->
+            <section id="my-books" class="content-section">
+                <!-- Member Profile Card -->
+                <div class="profile-banner member-profile-banner" id="member-profile-banner">
+                    <div class="profile-banner-avatar">
+                        <div class="profile-banner-img" id="member-banner-img"></div>
+                        <button class="profile-banner-edit-btn" onclick="openSelfProfileModal()" title="Edit Profile">✏️</button>
+                    </div>
+                    <div class="profile-banner-info">
+                        <h2 id="member-banner-name"></h2>
+                        <span class="profile-banner-role" id="member-banner-email"></span>
+                        <div class="profile-banner-stats">
+                            <span>📖 <strong id="member-banner-borrowed">0</strong> Borrowed</span>
+                            <span>✅ <strong id="member-banner-returned">0</strong> Returned</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="member-action-buttons" data-role="member">
+                    <button class="btn btn-success" id="member-borrow-book-btn">
+                        <span>📖</span> Borrow Book
+                    </button>
+                    <button class="btn btn-warning" id="member-return-book-btn">
+                        <span>↩️</span> Return Book
+                    </button>
+                    <button class="btn btn-primary" id="member-add-comment-btn">
+                        <span>💬</span> Add Comment
+                    </button>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon">📖</div>
+                        <div class="stat-info">
+                            <h3 id="my-borrowed-count">0</h3>
+                            <p>Currently Borrowed</p>
+                        </div>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-icon">✅</div>
+                        <div class="stat-info">
+                            <h3 id="my-returned-count">0</h3>
+                            <p>Total Returned</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Cover</th>
+                                <th>Book Title</th>
+                                <th>Author</th>
+                                <th>Borrow Date</th>
+                                <th>Due Date</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="my-books-table-body">
+                            <tr>
+                                <td colspan="8" class="empty-state">You haven't borrowed any books yet. Register and use "Borrow Book" to get started.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Reports Section -->
+            <section id="reports" class="content-section">
+                <div class="section-header">
+                    <h2>📈 Reports & Analytics</h2>
+                    <button class="btn btn-primary" onclick="generateReports()">🔄 Refresh</button>
+                </div>
+
+                <div class="stats-grid" style="margin-bottom:2rem">
+                    <div class="stat-card">
+                        <div class="stat-icon">📋</div>
+                        <div class="stat-info">
+                            <h3 id="report-total-borrows">0</h3>
+                            <p>Total Borrows</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">✅</div>
+                        <div class="stat-info">
+                            <h3 id="report-total-returns">0</h3>
+                            <p>Total Returns</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">📖</div>
+                        <div class="stat-info">
+                            <h3 id="report-active-borrows">0</h3>
+                            <p>Currently Borrowed</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="reports-grid">
+                    <div class="report-card">
+                        <h3>📚 Most Borrowed Books</h3>
+                        <div id="most-borrowed-list" class="report-list"></div>
+                    </div>
+                    <div class="report-card">
+                        <h3>👤 Most Active Members</h3>
+                        <div id="active-members-list" class="report-list"></div>
+                    </div>
+                    <div class="report-card">
+                        <h3>📊 Borrows by Category</h3>
+                        <div id="category-borrows-list" class="report-list"></div>
+                    </div>
+                    <div class="report-card">
+                        <h3>🕒 Recent Borrow History</h3>
+                        <div id="borrow-history-list" class="report-list"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <!-- Add/Edit Book Modal -->
+    <div id="book-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="book-modal-title">Add New Book</h2>
+                <span class="close-modal">&times;</span>
+            </div>
+            <form id="book-form" class="modal-form">
+                <div class="form-group">
+                    <label for="book-cover-upload">Book Cover</label>
+                    <div class="book-cover-upload">
+                        <div class="book-cover-preview" id="book-cover-preview">
+                            <div class="cover-placeholder">
+                                <span>📚</span>
+                                <p>Upload book cover</p>
+                            </div>
+                        </div>
+                        <input type="file" id="book-cover-upload" accept="image/*" style="display: none;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('book-cover-upload').click()">
+                            📁 Choose Cover Image
+                        </button>
+                        <p class="upload-hint">JPG, PNG or WebP (Max 5MB)</p>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="book-isbn">ISBN *</label>
+                    <input type="text" id="book-isbn" required>
+                </div>
+                <div class="form-group">
+                    <label for="book-title">Title *</label>
+                    <input type="text" id="book-title" required>
+                </div>
+                <div class="form-group">
+                    <label for="book-author">Author *</label>
+                    <input type="text" id="book-author" required>
+                </div>
+                <div class="form-group">
+                    <label for="book-category">Category *</label>
+                    <select id="book-category" required>
+                        <option value="">Select Category</option>
+                        <option value="Fiction">Fiction</option>
+                        <option value="Non-Fiction">Non-Fiction</option>
+                        <option value="Science">Science</option>
+                        <option value="History">History</option>
+                        <option value="Biography">Biography</option>
+                        <option value="Technology">Technology</option>
+                        <option value="Literature">Literature</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="book-year">Publication Year</label>
+                    <input type="number" id="book-year" min="1000" max="2026">
+                </div>
+                <div class="form-group">
+                    <label for="book-copies">Number of Copies *</label>
+                    <input type="number" id="book-copies" min="1" required>
+                </div>
+                <div class="form-group">
+                    <label for="book-description">Description</label>
+                    <textarea id="book-description" rows="3" placeholder="Brief description of the book"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary close-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="save-book-btn">Save Book</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add/Edit Member Modal -->
+    <div id="member-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="member-modal-title">Add New Member</h2>
+                <span class="close-modal">&times;</span>
+            </div>
+            <form id="member-form" class="modal-form">
+                <div class="form-group">
+                    <label for="member-profile-picture">Profile Picture</label>
+                    <div class="profile-picture-upload">
+                        <div class="profile-picture-preview" id="member-profile-preview">
+                            <div class="profile-picture-placeholder">
+                                <span>👤</span>
+                            </div>
+                        </div>
+                        <input type="file" id="member-profile-picture" accept="image/*" style="display: none;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('member-profile-picture').click()">
+                            Upload Photo
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="member-name">Full Name *</label>
+                    <input type="text" id="member-name" required>
+                </div>
+                <div class="form-group">
+                    <label for="member-email">Email *</label>
+                    <input type="email" id="member-email" required>
+                </div>
+                <div class="form-group">
+                    <label for="member-phone">Phone *</label>
+                    <input type="tel" id="member-phone" required>
+                </div>
+                <div class="form-group">
+                    <label for="member-address">Address</label>
+                    <textarea id="member-address" rows="3"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary close-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Member</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Borrow/Return Modal -->
+    <div id="transaction-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="transaction-modal-title">Borrow Book</h2>
+                <span class="close-modal">&times;</span>
+            </div>
+            <form id="transaction-form" class="modal-form">
+                <div class="form-group">
+                    <label for="transaction-book">Select Book *</label>
+                    <select id="transaction-book" required>
+                        <option value="">Select a book</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="transaction-member">Select Member *</label>
+                    <select id="transaction-member">
+                        <option value="">Select a member</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="transaction-due-date">Due Date *</label>
+                    <input type="date" id="transaction-due-date" required>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary close-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="transaction-submit-btn">Process</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Comment Modal (Member) -->
+    <div id="comment-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Add Comment</h2>
+                <span class="close-modal">&times;</span>
+            </div>
+            <form id="comment-form" class="modal-form">
+                <div class="form-group">
+                    <label for="comment-book">Select Book *</label>
+                    <select id="comment-book" required>
+                        <option value="">Select a book</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="comment-text">Your Comment *</label>
+                    <textarea id="comment-text" rows="4" required placeholder="Write your review or comment..."></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary close-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Post Comment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Member Self Profile Modal -->
+    <div id="self-profile-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>👤 My Profile</h2>
+                <span class="close-modal">&times;</span>
+            </div>
+            <form id="self-profile-form" class="modal-form">
+                <div class="form-group">
+                    <label for="self-profile-picture">Profile Picture</label>
+                    <div class="profile-picture-upload">
+                        <div class="profile-picture-preview" id="self-profile-preview">
+                            <div class="profile-picture-placeholder"><span>👤</span></div>
+                        </div>
+                        <input type="file" id="self-profile-picture" accept="image/*" style="display: none;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('self-profile-picture').click()">
+                            Upload Photo
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="self-name">Full Name *</label>
+                    <input type="text" id="self-name" required>
+                </div>
+                <div class="form-group">
+                    <label for="self-email">Email *</label>
+                    <input type="email" id="self-email" required>
+                </div>
+                <div class="form-group">
+                    <label for="self-phone">Phone *</label>
+                    <input type="tel" id="self-phone" required>
+                </div>
+                <div class="form-group">
+                    <label for="self-address">Address</label>
+                    <textarea id="self-address" rows="2"></textarea>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary close-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Admin Profile Modal -->
+    <div id="admin-profile-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📚 Admin Profile</h2>
+                <span class="close-modal">&times;</span>
+            </div>
+            <form id="admin-profile-form" class="modal-form">
+                <div class="form-group">
+                    <label>Profile Picture</label>
+                    <div class="profile-picture-upload">
+                        <div class="profile-picture-preview" id="admin-profile-preview">
+                            <div class="profile-picture-placeholder"><span>👤</span></div>
+                        </div>
+                        <input type="file" id="admin-profile-picture" accept="image/*" style="display:none;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('admin-profile-picture').click()">Upload Photo</button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="admin-display-name">Display Name *</label>
+                    <input type="text" id="admin-display-name" required>
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-secondary close-modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
