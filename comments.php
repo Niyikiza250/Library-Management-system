@@ -29,6 +29,20 @@ function addComment() {
 
     try {
         $pdo  = getConnection();
+        $memberStmt = $pdo->prepare("SELECT id FROM members WHERE id = ?");
+        $memberStmt->execute([$member_id]);
+        if (!$memberStmt->fetch()) {
+            echo json_encode(["error" => "Member not found"]);
+            return;
+        }
+
+        $bookStmt = $pdo->prepare("SELECT id FROM books WHERE id = ?");
+        $bookStmt->execute([$book_id]);
+        if (!$bookStmt->fetch()) {
+            echo json_encode(["error" => "Book not found"]);
+            return;
+        }
+
         $stmt = $pdo->prepare(
             "INSERT INTO book_comments (member_id, book_id, comment) VALUES (?, ?, ?)"
         );
@@ -68,7 +82,7 @@ function getComments() {
 }
 
 function deleteComment() {
-    $id = (int)($_POST["id"] ?? 0);
+    $id = (int)($_POST["id"] ?? $_GET["id"] ?? 0);
 
     if (!$id) {
         echo json_encode(["error" => "Comment ID is required"]);
@@ -79,6 +93,11 @@ function deleteComment() {
         $pdo = getConnection();
         $stmt = $pdo->prepare("DELETE FROM book_comments WHERE id = ?");
         $stmt->execute([$id]);
+        if ($stmt->rowCount() === 0) {
+            echo json_encode(["error" => "Comment not found"]);
+            return;
+        }
+
         echo json_encode(["success" => "Comment deleted"]);
     } catch (PDOException $e) {
         echo json_encode(["error" => "Failed to delete comment"]);

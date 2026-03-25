@@ -26,10 +26,22 @@ function borrowBook() {
         echo json_encode(["error" => "Member ID, Book ID, and due date are required"]);
         return;
     }
+    if (!DateTime::createFromFormat("Y-m-d", $due_date)) {
+        echo json_encode(["error" => "Due date must be in YYYY-MM-DD format"]);
+        return;
+    }
 
     try {
         $pdo = getConnection();
         $pdo->beginTransaction();
+
+        $memberStmt = $pdo->prepare("SELECT id FROM members WHERE id = ? FOR UPDATE");
+        $memberStmt->execute([$member_id]);
+        if (!$memberStmt->fetch()) {
+            $pdo->rollBack();
+            echo json_encode(["error" => "Member not found"]);
+            return;
+        }
 
         $stmt = $pdo->prepare("SELECT available_copies FROM books WHERE id = ? FOR UPDATE");
         $stmt->execute([$book_id]);
@@ -46,6 +58,16 @@ function borrowBook() {
             return;
         }
 
+        $activeBorrow = $pdo->prepare(
+            "SELECT id FROM transactions WHERE member_id = ? AND book_id = ? AND status = 'borrowed' LIMIT 1"
+        );
+        $activeBorrow->execute([$member_id, $book_id]);
+        if ($activeBorrow->fetch()) {
+            $pdo->rollBack();
+            echo json_encode(["error" => "This member already has the book borrowed"]);
+            return;
+        }
+
         $pdo->prepare(
             "INSERT INTO transactions (member_id, book_id, borrow_date, due_date, status) VALUES (?, ?, CURDATE(), ?, 'borrowed')"
         )->execute([$member_id, $book_id, $due_date]);
@@ -56,7 +78,9 @@ function borrowBook() {
         $pdo->commit();
         echo json_encode(["success" => "Book borrowed successfully"]);
     } catch (PDOException $e) {
-        $pdo->rollBack();
+        if (isset($pdo) && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         echo json_encode(["error" => "Borrow failed"]);
     }
 }
@@ -98,7 +122,9 @@ function returnBook() {
         $pdo->commit();
         echo json_encode(["success" => "Book returned successfully"]);
     } catch (PDOException $e) {
-        $pdo->rollBack();
+        if (isset($pdo) && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
         echo json_encode(["error" => "Return failed"]);
     }
 }

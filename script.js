@@ -132,8 +132,15 @@ async function refreshAdminProfile() {
         return null;
     }
 
-    const savedProfile = sessionStorage.getItem(SESSION_ADMIN_PROFILE_KEY);
-    adminProfile = savedProfile ? JSON.parse(savedProfile) : null;
+    const payload = await apiRequest('auth.php', { action: 'get_admin_profile' }, 'GET');
+    adminProfile = payload.admin
+        ? {
+            ...payload.admin,
+            id: String(payload.admin.id),
+            profilePicture: payload.admin.profile_pic ?? null
+        }
+        : null;
+    sessionStorage.setItem(SESSION_ADMIN_PROFILE_KEY, JSON.stringify(adminProfile));
     return adminProfile;
 }
 
@@ -312,18 +319,35 @@ async function handleLogin() {
     }
 }
 
+async function completeLogin(userData) {
+    clearInterval(otpSession.timerInterval);
+    dismissOTPNotification();
+    otpSession = { identifier: null, expiry: null, userData: null, timerInterval: null };
+    currentUser = userData;
+    sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(currentUser));
+    document.getElementById('login-modal')?.classList.remove('active');
+    const otpModal = document.getElementById('otp-modal');
+    otpModal?.classList.remove('active');
+    otpModal?.setAttribute('hidden', 'hidden');
+    showNotification(`Welcome ${currentUser.name}!`, 'success');
+    await showApp();
+}
+
 async function sendOTP(email, userData) {
     const payload = await apiRequest('otp.php', {
         action: 'generate',
         identifier: email,
         role: userData.role
     });
-    const expiry = new Date(payload.expires_at).getTime();
+    const expiry = Number(payload.expires_at_epoch_ms)
+        || (Date.parse(String(payload.expires_at || '').replace(' ', 'T')) || (Date.now() + 10 * 60 * 1000));
     otpSession = { identifier: email, expiry, userData, timerInterval: null };
 
     // Close login modal, open OTP modal
     document.getElementById('login-modal').classList.remove('active');
-    document.getElementById('otp-modal').classList.add('active');
+    const otpModal = document.getElementById('otp-modal');
+    otpModal?.removeAttribute('hidden');
+    otpModal?.classList.add('active');
     document.getElementById('otp-email-display').textContent = email;
     document.getElementById('otp-input').value = '';
     document.getElementById('otp-input').focus();
@@ -335,16 +359,20 @@ async function sendOTP(email, userData) {
 function startOTPTimer() {
     if (otpSession.timerInterval) clearInterval(otpSession.timerInterval);
     const timerEl = document.getElementById('otp-timer');
-    otpSession.timerInterval = setInterval(() => {
+
+    const renderRemainingTime = () => {
         const remaining = Math.max(0, Math.ceil((otpSession.expiry - Date.now()) / 1000));
         const m = Math.floor(remaining / 60).toString().padStart(2, '0');
         const s = (remaining % 60).toString().padStart(2, '0');
         if (timerEl) timerEl.textContent = remaining > 0 ? `OTP expires in ${m}:${s}` : 'OTP expired. Please resend.';
         if (remaining === 0) clearInterval(otpSession.timerInterval);
-    }, 1000);
+    };
+
+    renderRemainingTime();
+    otpSession.timerInterval = setInterval(renderRemainingTime, 1000);
 }
 
-function verifyOTP() {
+function legacyVerifyOTP() {
     const entered = document.getElementById('otp-input')?.value.trim();
     if (!entered) { showNotification('Please enter the OTP', 'error'); return; }
     if (Date.now() > otpSession.expiry) { showNotification('OTP has expired. Please resend.', 'error'); return; }
@@ -361,7 +389,7 @@ function verifyOTP() {
     showApp();
 }
 
-function resendOTP() {
+function legacyResendOTP() {
     if (!otpSession.userData) return;
     dismissOTPNotification();
     const emailEl = document.getElementById('otp-email-display');
@@ -938,9 +966,9 @@ function refreshSection(section) {
 function generateReports() {
     if (currentUser.role !== 'librarian') return;
 
-    const allTransactions = Database.transactions.getAll();
-    const allBooks = Database.books.getAll();
-    const allMembers = Database.members.getAll();
+    const allTransactions = transactions;
+    const allBooks = books;
+    const allMembers = members;
 
     const borrows = allTransactions.filter(t => t.type === 'borrow');
     const returned = allTransactions.filter(t => t.status === 'returned');
@@ -1531,7 +1559,7 @@ function openMemberModal(memberId = null) {
     const profilePicInput = document.getElementById('member-profile-picture');
     
     if (memberId) {
-        const member = Database.members.findById(memberId);
+        const member = members.find(item => item.id === String(memberId));
         if (member) {
             title.textContent = 'Update Member';
             document.getElementById('member-name').value = member.name;
@@ -1953,7 +1981,7 @@ function renderCommentsForLibrarian() {
 
     const sorted = bookComments.slice().sort((a, b) => new Date(b.date) - new Date(a.date));
     container.innerHTML = sorted.slice(0, 20).map(c => {
-        const book = books.find(b => b.id === c.bookId);
+        const book = books.find(b => b.id === String(c.bookId));
         const when = c.date ? new Date(c.date).toLocaleString() : '';
         return `
             <div class="comment-item">
@@ -1987,8 +2015,8 @@ function renderTransactions() {
     const filter = document.getElementById('transaction-filter')?.value || 'all';
     
     let filteredTransactions = transactions.filter(trans => {
-        const book = books.find(b => b.id === trans.bookId);
-        const member = members.find(m => m.id === trans.memberId);
+        const book = books.find(b => b.id === String(trans.bookId));
+        const member = members.find(m => m.id === String(trans.memberId));
         
         const matchesSearch = !searchTerm ||
             (book && book.title.toLowerCase().includes(searchTerm)) ||
@@ -2008,16 +2036,17 @@ function renderTransactions() {
     }
     
     tbody.innerHTML = filteredTransactions.map(trans => {
-        const book = books.find(b => b.id === trans.bookId);
-        const member = members.find(m => m.id === trans.memberId);
+        const book = books.find(b => b.id === String(trans.bookId));
+        const member = members.find(m => m.id === String(trans.memberId));
         const isOverdueTrans = isOverdue(trans);
+        const transactionType = trans.status === 'returned' && trans.returnDate ? 'Return' : 'Borrow';
         
         return `
             <tr>
                 <td>${trans.id}</td>
                 <td>${book ? book.title : 'N/A'}</td>
                 <td>${member ? member.name : 'N/A'}</td>
-                <td>${trans.type === 'borrow' ? 'Borrow' : 'Return'}</td>
+                <td>${transactionType}</td>
                 <td>${trans.date}</td>
                 <td>${trans.dueDate || 'N/A'}</td>
                 <td>
@@ -2235,7 +2264,6 @@ function loadDashboard() {
         }
 
         // Comment management
-        bookComments = Database.bookComments.getAll();
         renderCommentsForLibrarian();
     }
 }
@@ -2322,17 +2350,11 @@ async function verifyOTP() {
         await apiRequest('otp.php', {
             action: 'verify',
             identifier: otpSession.identifier,
+            role: otpSession.userData?.role,
             otp_code: entered
         });
 
-        clearInterval(otpSession.timerInterval);
-        dismissOTPNotification();
-        currentUser = otpSession.userData;
-        sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(currentUser));
-        document.getElementById('otp-modal').classList.remove('active');
-        showNotification(`Welcome ${currentUser.name}!`, 'success');
-        otpSession = { identifier: null, expiry: null, userData: null, timerInterval: null };
-        await showApp();
+        await completeLogin(otpSession.userData);
     } catch (error) {
         showNotification(error.message, 'error');
     }
@@ -2560,11 +2582,20 @@ function openAdminProfileModal() {
     form.onsubmit = async (event) => {
         event.preventDefault();
         try {
-            adminProfile = {
+            const payload = await apiRequest('auth.php', {
+                action: 'update_admin_profile',
                 id: admin.id || currentUser.adminId || '',
                 name: document.getElementById('admin-display-name').value.trim(),
-                profilePicture: preview.dataset.newImage || admin.profilePicture || null
-            };
+                profile_pic: preview.dataset.newImage || admin.profilePicture || ''
+            });
+
+            adminProfile = payload.admin
+                ? {
+                    ...payload.admin,
+                    id: String(payload.admin.id),
+                    profilePicture: payload.admin.profile_pic ?? null
+                }
+                : null;
             currentUser.name = adminProfile?.name || currentUser.name;
             currentUser.adminId = adminProfile?.id || currentUser.adminId;
             sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(currentUser));

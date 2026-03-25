@@ -1,7 +1,7 @@
 <?php
 require_once "connector.php";
 
-$action = $_POST["action"] ?? "";
+$action = $_POST["action"] ?? $_GET["action"] ?? "";
 
 switch ($action) {
     case "register":
@@ -181,6 +181,7 @@ function getMember() {
 
 function saveMember() {
     $id          = (int)($_POST["id"] ?? 0);
+    $isUpdate    = $id > 0;
     $name        = trim($_POST["name"] ?? "");
     $email       = trim($_POST["email"] ?? "");
     $phone       = trim($_POST["phone"] ?? "");
@@ -207,7 +208,14 @@ function saveMember() {
             return;
         }
 
-        if ($id) {
+        if ($isUpdate) {
+            $existing = $pdo->prepare("SELECT id FROM members WHERE id = ?");
+            $existing->execute([$id]);
+            if (!$existing->fetch()) {
+                echo json_encode(["error" => "Member not found"]);
+                return;
+            }
+
             $stmt = $pdo->prepare(
                 "UPDATE members
                  SET name = ?, email = ?, phone = ?, address = ?, profile_pic = ?
@@ -250,7 +258,7 @@ function saveMember() {
         );
         $stmt->execute([$id]);
         echo json_encode([
-            "success" => $id ? "Member saved" : "Member created",
+            "success" => $isUpdate ? "Member saved" : "Member created",
             "member" => $stmt->fetch()
         ]);
     } catch (PDOException $e) {
@@ -259,7 +267,7 @@ function saveMember() {
 }
 
 function deleteMember() {
-    $id = (int)($_POST["id"] ?? 0);
+    $id = (int)($_POST["id"] ?? $_GET["id"] ?? 0);
 
     if (!$id) {
         echo json_encode(["error" => "Member ID is required"]);
@@ -278,7 +286,13 @@ function deleteMember() {
             return;
         }
 
-        $pdo->prepare("DELETE FROM members WHERE id = ?")->execute([$id]);
+        $stmt = $pdo->prepare("DELETE FROM members WHERE id = ?");
+        $stmt->execute([$id]);
+        if ($stmt->rowCount() === 0) {
+            echo json_encode(["error" => "Member not found"]);
+            return;
+        }
+
         echo json_encode(["success" => "Member deleted"]);
     } catch (PDOException $e) {
         echo json_encode(["error" => "Failed to delete member"]);
@@ -312,6 +326,13 @@ function updateAdminProfile() {
 
     try {
         $pdo = getConnection();
+        $existing = $pdo->prepare("SELECT id FROM admin_profile WHERE id = ?");
+        $existing->execute([$id]);
+        if (!$existing->fetch()) {
+            echo json_encode(["error" => "Admin profile not found"]);
+            return;
+        }
+
         $stmt = $pdo->prepare(
             "UPDATE admin_profile
              SET name = ?, profile_pic = ?

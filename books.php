@@ -96,6 +96,10 @@ function updateBook() {
         echo json_encode(["error" => "ID, ISBN, title, author, category, and total copies are required"]);
         return;
     }
+    if ($available_copies < 0) {
+        echo json_encode(["error" => "Available copies cannot be negative"]);
+        return;
+    }
     if ($available_copies > $total_copies) {
         echo json_encode(["error" => "Available copies cannot exceed total copies"]);
         return;
@@ -103,6 +107,20 @@ function updateBook() {
 
     try {
         $pdo  = getConnection();
+        $existing = $pdo->prepare("SELECT id FROM books WHERE id = ?");
+        $existing->execute([$id]);
+        if (!$existing->fetch()) {
+            echo json_encode(["error" => "Book not found"]);
+            return;
+        }
+
+        $duplicate = $pdo->prepare("SELECT id FROM books WHERE isbn = ? AND id <> ?");
+        $duplicate->execute([$isbn, $id]);
+        if ($duplicate->fetch()) {
+            echo json_encode(["error" => "A book with this ISBN already exists"]);
+            return;
+        }
+
         $stmt = $pdo->prepare(
             "UPDATE books
              SET isbn = ?, title = ?, author = ?, category = ?, year = ?,
@@ -122,7 +140,7 @@ function updateBook() {
 }
 
 function deleteBook() {
-    $id = (int)($_POST["id"] ?? 0);
+    $id = (int)($_POST["id"] ?? $_GET["id"] ?? 0);
 
     if (!$id) {
         echo json_encode(["error" => "Book ID is required"]);
@@ -131,8 +149,22 @@ function deleteBook() {
 
     try {
         $pdo  = getConnection();
+        $active = $pdo->prepare(
+            "SELECT id FROM transactions WHERE book_id = ? AND status = 'borrowed' LIMIT 1"
+        );
+        $active->execute([$id]);
+        if ($active->fetch()) {
+            echo json_encode(["error" => "Cannot delete a book with active borrowings"]);
+            return;
+        }
+
         $stmt = $pdo->prepare("DELETE FROM books WHERE id = ?");
         $stmt->execute([$id]);
+        if ($stmt->rowCount() === 0) {
+            echo json_encode(["error" => "Book not found"]);
+            return;
+        }
+
         echo json_encode(["success" => "Book deleted"]);
     } catch (PDOException $e) {
         echo json_encode(["error" => "Failed to delete book"]);
